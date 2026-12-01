@@ -1,4 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+﻿import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/admin_user_model.dart';
 
@@ -29,7 +29,6 @@ class AdminUserService {
     }
 
     final trimmedKeyword = keyword?.trim();
-
     if (trimmedKeyword != null && trimmedKeyword.isNotEmpty) {
       final term = trimmedKeyword.replaceAll(',', ' ');
       query = query.ilike('full_name', '%$term%');
@@ -40,15 +39,13 @@ class AdminUserService {
         .range(start, end);
 
     final users = <AdminUser>[];
-
     for (final item in rows) {
       users.add(AdminUser.fromMap(Map<String, dynamic>.from(item)));
     }
-
     return users;
   }
 
-  Future<List<Map<String, dynamic>>> getUsersRaw({
+  Future<List> getUsersRaw({
     String? search,
     String? role,
     String? status,
@@ -64,44 +61,43 @@ class AdminUserService {
     }
 
     final trimmedSearch = search?.trim();
-
     if (trimmedSearch != null && trimmedSearch.isNotEmpty) {
       final term = trimmedSearch.replaceAll(',', '');
       query = query.ilike('full_name', '%$term%');
     }
 
     final rows = await query.order('created_at', ascending: false);
-
-    final list = <Map<String, dynamic>>[];
-
+    final list = [];
     for (final item in rows) {
       list.add(Map<String, dynamic>.from(item));
     }
-
     return list;
   }
 
-  Future<Map<String, dynamic>> getUserDetail(String id) async {
+  Future getUserDetail(String id) async {
     final profile = await _client
         .from('profiles')
         .select()
         .eq('id', id)
         .single();
 
-    Map<String, dynamic>? technician;
-
+    dynamic technician;
     if (profile['role'] == 'technician') {
-      technician = await _client
-          .from('technician_profiles')
-          .select()
-          .eq('user_id', id)
-          .maybeSingle();
+      try {
+        technician = await _client
+            .from('technician_profiles')
+            .select()
+            .eq('user_id', id)
+            .maybeSingle();
 
-      technician ??= await _client
-          .from('technician_profiles')
-          .select()
-          .eq('id', id)
-          .maybeSingle();
+        technician ??= await _client
+            .from('technician_profiles')
+            .select()
+            .eq('technician_id', id)
+            .maybeSingle();
+      } catch (_) {
+        technician = null;
+      }
     }
 
     return {'profile': profile, 'technician': technician};
@@ -123,21 +119,17 @@ class AdminUserService {
 
     if (response.status < 200 || response.status >= 300) {
       final data = response.data;
-
-      final message = data is Map && data['error'] != null
+      final message = (data is Map && data['error'] != null)
           ? data['error'].toString()
           : 'ไม่สามารถเปลี่ยนสถานะบัญชีได้';
-
       throw Exception(message);
     }
 
     if (response.data is Map && response.data['success'] != true) {
       final data = response.data as Map;
-
       final message = data['error'] != null
           ? data['error'].toString()
           : 'การดำเนินการไม่สำเร็จ';
-
       throw Exception(message);
     }
   }
@@ -154,23 +146,21 @@ class AdminUserService {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getAuditLogs({int limit = 50}) async {
+  Future<List> getAuditLogs({int limit = 50}) async {
     final rows = await _client
         .from('admin_audit_logs')
         .select()
         .order('created_at', ascending: false)
         .limit(limit);
 
-    final logs = <Map<String, dynamic>>[];
-
+    final logs = [];
     for (final item in rows) {
       logs.add(Map<String, dynamic>.from(item));
     }
-
     return logs;
   }
 
-  Future<Map<String, int>> getUserStatistics() async {
+  Future getUserStatistics() async {
     final rows = await _client.from('profiles').select('role, account_status');
 
     var total = 0;
@@ -181,9 +171,7 @@ class AdminUserService {
 
     for (final item in rows) {
       final row = Map<String, dynamic>.from(item);
-
       total++;
-
       if (row['role'] == 'customer') customers++;
       if (row['role'] == 'technician') technicians++;
       if (row['account_status'] == 'suspended') suspended++;
